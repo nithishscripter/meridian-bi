@@ -1,0 +1,8 @@
+{
+  "name": "Meridian BI — Architecture Suite & Pipeline Explorer",
+  "description": "Multi-tenant conversational BI architecture blueprint for Gemma 4 26B-A4B, featuring a 5-document specification suite (bi-docs.zip) and an interactive dual-plane pipeline explorer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
