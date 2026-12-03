@@ -955,15 +955,25 @@ class PKFKInferenceEngine:
         disabled: set[str],
         force_override: bool = False,
     ) -> None:
-        simple_sig = f"{edge.src_table.split('.')[-1]}.{edge.join_pairs[0][0]} -> {edge.dst_table.split('.')[-1]}.{edge.join_pairs[0][1]}".lower()
-        full_sig = f"{edge.src_table}.{edge.join_pairs[0][0]} -> {edge.dst_table}.{edge.join_pairs[0][1]}".lower()
-        if not force_override and (simple_sig in disabled or full_sig in disabled or edge.edge_name.lower() in disabled):
+        canon_sig = edge.canonical_signature()
+        is_disabled = canon_sig in disabled or edge.edge_name.lower() in disabled
+        if not is_disabled and not edge.is_composite and not edge.is_polymorphic:
+            simple_sig = (
+                f"{edge.src_table.split('.')[-1]}.{edge.join_pairs[0][0]} -> "
+                f"{edge.dst_table.split('.')[-1]}.{edge.join_pairs[0][1]}"
+            ).lower()
+            full_sig = (
+                f"{edge.src_table}.{edge.join_pairs[0][0]} -> "
+                f"{edge.dst_table}.{edge.join_pairs[0][1]}"
+            ).lower()
+            is_disabled = simple_sig in disabled or full_sig in disabled
+
+        if not force_override and is_disabled:
             edge.status = "disabled"
 
-        key = f"{edge.src_table.lower()}|{tuple((a.lower(), b.lower()) for a, b in edge.join_pairs)}|{edge.dst_table.lower()}|{edge.predicate_clause or ''}"
-        existing = store.get(key)
+        existing = store.get(canon_sig)
         if force_override or existing is None or edge.confidence > existing.confidence:
-            store[key] = edge
+            store[canon_sig] = edge
 
     @staticmethod
     def _classify_bridge_tables(

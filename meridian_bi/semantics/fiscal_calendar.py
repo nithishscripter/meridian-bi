@@ -218,3 +218,42 @@ class FiscalCalendarResolver:
             sql_predicate=predicate,
             date_trunc_expr=trunc,
         )
+
+    _TIME_PHRASE_PATTERNS = (
+        re.compile(r"\bq[1-4]\s*(?:fy\s*[-_]?\s*\d{4})\b", re.IGNORECASE),
+        re.compile(r"\bfy\s*[-_]?\s*\d{4}\b", re.IGNORECASE),
+        re.compile(r"\b(?:this|current|last|previous|prior)\s+fiscal\s+(?:year|quarter)\b", re.IGNORECASE),
+        re.compile(r"\bfiscal\s+ytd\b|\bytd\b|\bqtd\b|\bmtd\b", re.IGNORECASE),
+        re.compile(r"\b(?:this|current|last|previous)\s+(?:quarter|month|week)\b", re.IGNORECASE),
+        re.compile(r"\blast\s+\d{1,4}\s+days?\b", re.IGNORECASE),
+        re.compile(r"\bq[1-4]\b", re.IGNORECASE),
+    )
+
+    def extract_time_phrase(self, question: str) -> Optional[str]:
+        """Deterministically extract a supported fiscal/time phrase from a free-text question."""
+        for pat in self._TIME_PHRASE_PATTERNS:
+            m = pat.search(question)
+            if m:
+                return m.group(0).strip()
+        return None
+
+    def extract_and_resolve(
+        self,
+        question: str,
+        column_expr: str,
+        dialect: str = "postgres",
+        grain: Literal["day", "week", "month", "quarter", "year"] = "month",
+        now_utc: Optional[datetime] = None,
+    ) -> Optional[ResolvedDateWindow]:
+        """Extract any fiscal/calendar phrase from ``question`` and resolve it, or return ``None``."""
+        phrase = self.extract_time_phrase(question)
+        if not phrase:
+            return None
+        return self.resolve(
+            phrase=phrase,
+            column_expr=column_expr,
+            dialect=dialect,
+            grain=grain,
+            now_utc=now_utc,
+        )
+

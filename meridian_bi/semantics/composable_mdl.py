@@ -20,6 +20,16 @@ from typing import Any, Literal, Optional
 
 from meridian_bi.engine.join_graph import WeightedJoinGraph
 from meridian_bi.engine.schema_ir import CanonicalSchemaIR, SemanticBindingRef
+from meridian_bi.semantic_layer.models import (
+    ComposableMDL,
+    DimensionSpec as CanonicalDimensionSpec,
+    EntitySpec as CanonicalEntitySpec,
+    FiscalCalendarModel,
+    GoldenSQLSpec,
+    MetricSpec as CanonicalMetricSpec,
+    PIIPolicyModel,
+    SegmentSpec as CanonicalSegmentSpec,
+)
 
 
 SemanticStatus = Literal["active", "needs_review_drift", "disabled"]
@@ -87,11 +97,22 @@ class Layer2SemanticSpec:
     segments: dict[str, SegmentSpec] = field(default_factory=dict)
     dimensions: dict[str, DimensionSpec] = field(default_factory=dict)
     metrics: dict[str, MetricSpec] = field(default_factory=dict)
-    glossary: dict[str, str] = field(default_factory=dict)
+    golden_sqls: dict[str, GoldenSQLSpec] = field(default_factory=dict)
 
     def to_binding_refs(self) -> list[SemanticBindingRef]:
-        """Exports typed bindings for M1 `IncrementalDriftEngine.diff`."""
+        """Exports typed bindings for M1 ``IncrementalDriftEngine.diff``."""
         refs: list[SemanticBindingRef] = []
+        for e in self.entities.values():
+            col_refs = [f"{e.table_fqn}.{col}" for col in e.primary_key_cols]
+            if col_refs:
+                refs.append(
+                    SemanticBindingRef(
+                        object_kind="entity",
+                        object_key=e.entity_id,
+                        column_refs=col_refs,
+                        join_pins=[],
+                    )
+                )
         for s in self.segments.values():
             refs.append(
                 SemanticBindingRef(
@@ -122,7 +143,85 @@ class Layer2SemanticSpec:
                     join_pins=list(m.join_pins),
                 )
             )
+        for g in self.golden_sqls.values():
+            refs.append(
+                SemanticBindingRef(
+                    object_kind="golden_sql",
+                    object_key=g.golden_id,
+                    column_refs=list(g.column_refs),
+                    join_pins=list(g.join_pins),
+                )
+            )
         return refs
+
+    def to_composable_mdl(self) -> ComposableMDL:
+        """Convert legacy Layer2SemanticSpec into strict canonical Pydantic ``ComposableMDL``."""
+        ent_table_by_id = {e.entity_id: e.table_fqn for e in self.entities.values()}
+        table_to_entity_id = {e.table_fqn.lower(): e.entity_id for e in self.entities.values()}
+
+        return ComposableMDL(
+            tenant_id=self.tenant_id,
+            entities={
+                eid: CanonicalEntitySpec(
+                    entity_id=e.entity_id,
+                    display_name=e.name,
+                    base_table=e.table_fqn,
+                    primary_key_cols=list(e.primary_key_cols) or ["id"],
+                    description=e.description,
+                    synonyms=list(e.synonyms),
+                )
+                for eid, e in self.entities.items()
+            },
+            segments={
+                sid: CanonicalSegmentSpec(
+                    segment_id=s.segment_id,
+                    display_name=s.name,
+                    entity_id=table_to_entity_id.get(
+                        s.table_fqn.lower(), s.table_fqn.split(".")[-1]
+                    ),
+                    filter_sql=s.filter_sql,
+                    column_refs=list(s.column_refs),
+                    join_pins=list(s.join_pins),
+                    description=s.description,
+                    synonyms=list(s.synonyms),
+                )
+                for sid, s in self.segments.items()
+            },
+            dimensions={
+                did: CanonicalDimensionSpec(
+                    dimension_id=d.dimension_id,
+                    display_name=d.name,
+                    entity_id=d.entity_id,
+                    expression_sql=d.sql_expr or d.column_ref,
+                    column_refs=[d.column_ref],
+                    join_pins=list(d.join_pins),
+                    description=d.description,
+                    synonyms=list(d.synonyms),
+                )
+                for did, d in self.dimensions.items()
+            },
+            metrics={
+                mid: CanonicalMetricSpec(
+                    metric_id=m.metric_id,
+                    display_name=m.name,
+                    entity_id=m.entity_id,
+                    expression_sql=m.formula_sql,
+                    column_refs=list(m.column_refs),
+                    composed_from=list(m.composed_from),
+                    base_segments=list(m.base_segments),
+                    join_pins=list(m.join_pins),
+                    default_time_column=(
+                        m.default_time_col
+                        if (not m.default_time_col or "." in m.default_time_col)
+                        else f"{ent_table_by_id.get(m.entity_id, m.entity_id)}.{m.default_time_col}"
+                    ),
+                    description=m.description,
+                    synonyms=list(m.synonyms),
+                )
+                for mid, m in self.metrics.items()
+            },
+            golden_sqls=dict(self.golden_sqls),
+        )
 
 
 @dataclass(frozen=True)

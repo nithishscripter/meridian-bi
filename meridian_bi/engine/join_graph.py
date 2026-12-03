@@ -122,6 +122,17 @@ class WeightedJoinGraph:
             edges=[JoinEdge.from_dict(e) for e in payload.get("edges", [])],
         )
 
+    def to_steiner_graph(self) -> Any:
+        """Convert legacy WeightedJoinGraph to hardened canonical ``SteinerJoinGraph``."""
+        from meridian_bi.join_graph.steiner_engine import SteinerJoinGraph
+
+        return SteinerJoinGraph(
+            tenant_id=self.tenant_id,
+            compiled_version=self.compiled_version,
+            tables=dict(self.tables),
+            edges=[e.to_relationship_edge() for e in self.edges],
+        )
+
     def _resolve_table_fqn(self, name: str) -> Optional[str]:
         if name in self.tables:
             return name

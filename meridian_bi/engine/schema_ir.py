@@ -9,7 +9,15 @@ from datetime import datetime, timezone
 from enum import Enum
 import hashlib
 import json
+import re
 from typing import Any, Literal, Optional
+
+from meridian_bi.schema_ir.models import (
+    EdgeSource as CanonicalEdgeSource,
+    GovernanceState,
+    JoinPair,
+    RelationshipEdge,
+)
 
 
 class TypeFamily(str, Enum):
@@ -133,6 +141,60 @@ class JoinEdge:
                 pred = pred.replace(f"{self.src_table.split('.')[-1]}.", f"{src_alias}.")
             parts.append(pred)
         return " AND ".join(parts)
+
+    def canonical_signature(self) -> str:
+        """Order-independent edge signature matching ``RelationshipEdge.canonical_signature()``."""
+        pairs = "|".join(
+            sorted(f"{sc.lower()}={dc.lower()}" for sc, dc in self.join_pairs)
+        )
+        pred = re.sub(r"\s+", " ", (self.predicate_clause or "").strip()).lower()
+        return f"{self.src_table.lower()}->{self.dst_table.lower()}|{pairs}|{pred}"
+
+    def to_relationship_edge(self) -> RelationshipEdge:
+        """Convert legacy dataclass ``JoinEdge`` to canonical Pydantic ``RelationshipEdge``."""
+        return RelationshipEdge(
+            edge_id=self.edge_id,
+            edge_name=self.edge_name,
+            source_table=self.src_table,
+            target_table=self.dst_table,
+            join_pairs=[JoinPair(src_col=sc, dst_col=dc) for sc, dc in self.join_pairs],
+            cardinality=self.cardinality,
+            role_alias=self.role_alias,
+            predicate_clause=self.predicate_clause,
+            source=CanonicalEdgeSource(self.source),
+            confidence=self.confidence,
+            governance_state=GovernanceState(self.status),
+            edge_weight=self.edge_weight,
+            evidence_breakdown=dict(self.signals),
+            is_composite=self.is_composite,
+            is_polymorphic=self.is_polymorphic,
+        )
+
+    @classmethod
+    def from_relationship_edge(cls, edge: RelationshipEdge) -> "JoinEdge":
+        """Convert canonical Pydantic ``RelationshipEdge`` to legacy dataclass ``JoinEdge``."""
+        card: Cardinality = "N:1" if edge.cardinality == "N:M" else edge.cardinality
+        signals = {
+            k: float(v) if isinstance(v, (int, float)) else None
+            for k, v in edge.evidence_breakdown.items()
+        }
+        return cls(
+            edge_id=edge.edge_id,
+            edge_name=edge.edge_name,
+            src_table=edge.source_table,
+            dst_table=edge.target_table,
+            join_pairs=edge.join_pairs_as_tuples(),
+            cardinality=card,
+            source=edge.source.value,
+            confidence=edge.confidence,
+            status=edge.governance_state.value,
+            edge_weight=edge.edge_weight,
+            predicate_clause=edge.predicate_clause,
+            role_alias=edge.role_alias,
+            is_composite=edge.is_composite,
+            is_polymorphic=edge.is_polymorphic,
+            signals=signals,
+        )
 
     def to_dict(self) -> dict[str, Any]:
         payload = asdict(self)

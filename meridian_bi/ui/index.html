@@ -3,58 +3,506 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Meridian BI — Tenant Semantic Modeling Studio</title>
+  <title>Meridian BI — Zero-YAML Semantic Modeling, Live Preview &amp; Drift Studio</title>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 24px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; max-width: 1200px; margin: 0 auto; }
-    .card { background: var(--card); border-radius: 10px; padding: 18px; border: 1px solid #334155; }
-    h1 { max-width: 1200px; margin: 0 auto 18px; font-size: 1.5rem; }
-    h2 { margin-top: 0; font-size: 1.1rem; color: var(--accent); }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
-    .badge-ok { background: rgba(34,197,94,.2); color: var(--ok); }
-    .badge-warn { background: rgba(245,158,11,.2); color: var(--warn); }
-    button { background: var(--accent); color: #0f172a; border: none; border-radius: 6px; padding: 6px 12px; font-weight: 600; cursor: pointer; }
-    input, select, textarea { width: 100%; box-sizing: border-box; background: #0f172a; color: var(--text); border: 1px solid #475569; border-radius: 6px; padding: 8px; margin: 6px 0 12px; }
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --card: #172033;
+      --border: #263449;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.14);
+      --ok: #22c55e;
+      --ok-dim: rgba(34, 197, 94, 0.16);
+      --warn: #f59e0b;
+      --warn-dim: rgba(245, 158, 11, 0.16);
+      --danger: #ef4444;
+      --danger-dim: rgba(239, 68, 68, 0.16);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 17, 32, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+    .brand small { color: var(--muted); font-size: 0.8rem; }
+    .tenant-bar { display: flex; align-items: center; gap: 8px; }
+    .tenant-bar input {
+      width: 300px;
+      margin: 0;
+      padding: 6px 10px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+    }
+    main { max-width: 1360px; margin: 0 auto; padding: 20px 24px 48px; }
+    .drift-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      margin-bottom: 18px;
+    }
+    .drift-banner.alert { border-color: var(--warn); background: rgba(245, 158, 11, 0.08); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(410px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 18px;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card.wide { grid-column: 1 / -1; }
+    h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 650;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    p.sub { margin: 0; color: var(--muted); font-size: 0.84rem; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin: 4px 0 8px;
+      font-size: 0.85rem;
+    }
+    textarea, code, pre { font-family: var(--mono); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .row > * { flex: 1; min-width: 120px; }
+    button {
+      background: var(--accent);
+      color: #0b1120;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    button.ok { background: var(--ok); color: #052e16; }
+    button.danger { background: var(--danger-dim); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.35); }
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      font-family: var(--mono);
+    }
+    .tag-ok { background: var(--ok-dim); color: var(--ok); }
+    .tag-warn { background: var(--warn-dim); color: var(--warn); }
+    .tag-danger { background: var(--danger-dim); color: var(--danger); }
+    .tag-info { background: var(--accent-dim); color: var(--accent); }
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .list-item:last-child { border-bottom: none; }
+    .preview-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; background: var(--surface); }
+    pre.sql-box {
+      margin: 0;
+      padding: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.76rem;
+      color: #cbd5e1;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+    .chip-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
-  <h1>Meridian BI — Tenant Semantic Modeling &amp; Drift Studio</h1>
-  <div class="grid">
-    <section class="card" id="edge-approval">
-      <h2>1-Click Relationship Edge Approval</h2>
-      <p style="color:var(--muted);font-size:.9rem;">Approve or disable inferred PK/FK, role-playing, and polymorphic edges.</p>
-      <div id="edges-list">
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #334155;">
-          <span><code>orders.shipping_address_id &rarr; addresses.id</code> <span class="badge badge-warn">pending_review</span></span>
-          <button onclick="approveEdge('orders_to_shipping_address')">Approve</button>
-        </div>
+  <header>
+    <div class="brand">
+      <h1>Meridian BI — Zero-YAML Semantic Modeling &amp; Drift Studio</h1>
+      <small>Model-Agnostic · Parameterized AST RLS · Self-Reinforcing Flywheel</small>
+    </div>
+    <div class="tenant-bar">
+      <label for="tenant-id" style="margin:0;">X-Tenant-ID</label>
+      <input id="tenant-id" value="11111111-1111-4111-8111-111111111111" />
+      <button class="secondary" onclick="refreshAll()">Refresh Workspace</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="drift-banner" id="drift-alerts">
+      <div>
+        <strong>Schema Drift Review Alerts:</strong>
+        <span id="drift-box"><span class="tag tag-ok">0 drift blockers</span></span>
       </div>
+      <div id="drift-actions"></div>
     </section>
 
-    <section class="card" id="metric-builder">
-      <h2>Visual Composable Metric &amp; Join-Pin Builder</h2>
-      <label>Metric ID</label><input id="m-id" placeholder="net_revenue" />
-      <label>Formula SQL</label><input id="m-sql" placeholder="SUM(public.orders.amount - public.orders.discount)" />
-      <label>Join Pins (comma-separated)</label><input id="m-pins" placeholder="orders_to_shipping_address" />
-      <button onclick="saveMetric()">Compile &amp; Publish Metric</button>
-    </section>
+    <div class="grid">
+      <!-- 1. Relationship Review Queue -->
+      <section class="card" id="edge-approval">
+        <h2>
+          <span>1-Click Relationship Edge Approval</span>
+          <span class="tag tag-info" id="edge-count-tag">queue</span>
+        </h2>
+        <p class="sub">Approve (locks weight 0.10), reject (permanent negative constraint across re-syncs), or edit role aliases for PK/FK, composite, and polymorphic edges.</p>
+        <div id="edges-list">
+          <div class="list-item">
+            <div>
+              <code>orders.shipping_address_id &rarr; addresses.address_id</code>
+              <span class="tag tag-warn">pending_review</span>
+              <span class="tag tag-info">role: shipping_address</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="ok" onclick="approveEdge('orders_to_shipping_address')">Approve</button>
+              <button class="danger" onclick="rejectEdge('orders_to_shipping_address')">Reject</button>
+            </div>
+          </div>
+        </div>
+      </section>
 
-    <section class="card" id="save-from-chat">
-      <h2>Save-from-Chat Promotion</h2>
-      <label>Verified SQL</label><textarea id="chat-sql" rows="3" placeholder="SELECT SUM(amount) FROM orders WHERE status = 'completed'"></textarea>
-      <button onclick="promoteChat()">Promote to Layer 2 Metric</button>
-    </section>
+      <!-- 2. Self-Reinforcing Improvement Cards Inbox -->
+      <section class="card" id="improvement-cards">
+        <h2>
+          <span>Self-Reinforcing Improvement Cards</span>
+          <span class="tag tag-info" id="cards-count-tag">0 open</span>
+        </h2>
+        <p class="sub">Automatically mined from ambiguity preferences, repair failures, enum drift, query logs, and schema re-syncs.</p>
+        <div id="cards-list">
+          <p class="sub">No open improvement cards yet.</p>
+        </div>
+      </section>
 
-    <section class="card" id="drift-alerts">
-      <h2>Schema Drift Review Alerts</h2>
-      <div id="drift-box"><span class="badge badge-ok">0 drift blockers</span></div>
-    </section>
-  </div>
+      <!-- 3. Composable Metric & Segment Builder with Live 10-Row Preview -->
+      <section class="card wide" id="metric-builder">
+        <h2>
+          <span>Visual Composable Metric &amp; Join-Pin Builder + Live 10-Row Preview</span>
+          <span class="tag tag-ok">PII Masked · Parameterized RLS · LIMIT 10</span>
+        </h2>
+        <div class="row">
+          <div>
+            <label>Kind</label>
+            <select id="p-kind">
+              <option value="metric">Metric</option>
+              <option value="segment">Segment</option>
+              <option value="dimension">Dimension</option>
+            </select>
+          </div>
+          <div>
+            <label>Object ID</label>
+            <input id="m-id" placeholder="net_revenue" />
+          </div>
+          <div>
+            <label>Display Name</label>
+            <input id="m-name" placeholder="Net Revenue" />
+          </div>
+          <div>
+            <label>Entity ID</label>
+            <input id="m-entity" placeholder="order" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Formula / Filter SQL</label>
+            <input id="m-sql" placeholder="SUM(main.orders.amount - main.orders.discount)" />
+          </div>
+          <div>
+            <label>Bound Column Refs (comma-separated)</label>
+            <input id="m-cols" placeholder="main.orders.amount, main.orders.discount" />
+          </div>
+          <div>
+            <label>Join Pins (comma-separated)</label>
+            <input id="m-pins" placeholder="orders_to_shipping_address" />
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="secondary" onclick="runLivePreview()">Run Live 10-Row Preview</button>
+          <button onclick="saveMetric()">Compile &amp; Publish to Layer 2 MDL</button>
+          <button class="secondary" onclick="exportCubeBundle()">Export Cube Core YAML</button>
+        </div>
+        <pre class="sql-box" id="preview-sql">-- Compiled &amp; RLS-secured preview SQL will appear here --</pre>
+        <div class="preview-table-wrap" id="preview-table-wrap">
+          <table id="preview-table">
+            <thead><tr><th>Run a Live 10-Row Preview to inspect verified tenant rows</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4. Conversational BI & Save-from-Chat Promotion -->
+      <section class="card wide" id="save-from-chat">
+        <h2>
+          <span>Conversational Query &amp; Save-from-Chat Promotion</span>
+          <span class="tag tag-info">Lineage-Driven · Strips RLS · Indexes Golden SQL</span>
+        </h2>
+        <div class="row">
+          <div>
+            <label>Ask a business question</label>
+            <input id="q-input" placeholder="What is net revenue by shipping state this fiscal quarter?" />
+          </div>
+          <div style="flex:0 0 auto;align-self:flex-end;margin-bottom:8px;">
+            <button onclick="runChatQuery()">Run Query</button>
+          </div>
+        </div>
+        <div id="ambiguity-chips" class="chip-bar"></div>
+        <label>Verified SQL (auto-filled from last query or pasted directly)</label>
+        <textarea id="chat-sql" rows="3" placeholder="SELECT SUM(o.amount) FROM main.orders o WHERE o.status = 'completed'"></textarea>
+        <div class="row">
+          <div>
+            <label>Promoted Metric Display Name</label>
+            <input id="chat-metric-name" placeholder="Completed Order Revenue" />
+          </div>
+          <div style="flex:0 0 auto;align-self:flex-end;margin-bottom:8px;">
+            <button class="ok" onclick="promoteChat()">Promote to Layer 2 Metric &amp; Golden SQL</button>
+          </div>
+        </div>
+        <pre class="sql-box" id="chat-output">-- Query results or promotion summary --</pre>
+      </section>
+    </div>
+  </main>
+
   <script>
-    async function approveEdge(id) { console.log("Approving edge", id); }
-    async function saveMetric() { console.log("Saving metric", document.getElementById("m-id").value); }
-    async function promoteChat() { console.log("Promoting SQL", document.getElementById("chat-sql").value); }
+    let lastQueryId = null;
+
+    function apiHeaders() {
+      return {
+        "Content-Type": "application/json",
+        "X-Tenant-ID": document.getElementById("tenant-id").value.trim(),
+        "X-Actor-ID": "studio_analyst"
+      };
+    }
+
+    async function apiCall(method, path, body) {
+      const opts = { method, headers: apiHeaders() };
+      if (body !== undefined) opts.body = JSON.stringify(body);
+      const res = await fetch(path, opts);
+      return await res.json();
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadRelationships(), loadDrift(), loadCards()]);
+    }
+
+    async function loadRelationships() {
+      const data = await apiCall("GET", "/api/v1/relationships");
+      const edges = data.edges || [];
+      document.getElementById("edge-count-tag").textContent = `${edges.length} edges`;
+      const container = document.getElementById("edges-list");
+      if (!edges.length) {
+        container.innerHTML = `<p class="sub">No relationships synced yet.</p>`;
+        return;
+      }
+      container.innerHTML = edges.map(e => {
+        const pairStr = (e.join_pairs || []).map(p => `${p.src_col}=${p.dst_col}`).join(", ");
+        const st = e.governance_state || e.status || "pending_review";
+        const badgeCls = st === "active" ? "tag-ok" : (st === "rejected" ? "tag-danger" : "tag-warn");
+        return `<div class="list-item">
+          <div>
+            <code>${escapeHtml(e.source_table)} &rarr; ${escapeHtml(e.target_table)}</code>
+            <span class="tag ${badgeCls}">${escapeHtml(st)}</span>
+            ${e.role_alias ? `<span class="tag tag-info">role: ${escapeHtml(e.role_alias)}</span>` : ""}
+            <div class="sub" style="font-family:var(--mono);font-size:0.74rem;">${escapeHtml(pairStr)} · w=${escapeHtml(e.edge_weight ?? e.weight)}</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="ok" onclick="approveEdge('${escapeHtml(e.edge_id)}')">Approve</button>
+            <button class="danger" onclick="rejectEdge('${escapeHtml(e.edge_id)}')">Reject</button>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    async function approveEdge(id) {
+      await apiCall("POST", `/api/v1/relationships/${encodeURIComponent(id)}/approve`, {});
+      await loadRelationships();
+    }
+
+    async function rejectEdge(id) {
+      await apiCall("POST", `/api/v1/relationships/${encodeURIComponent(id)}/reject`, { reason: "Rejected in studio" });
+      await loadRelationships();
+    }
+
+    async function loadDrift() {
+      const data = await apiCall("GET", "/api/v1/semantics/drift");
+      const flagged = data.drift_flagged_ids || [];
+      const banner = document.getElementById("drift-alerts");
+      const box = document.getElementById("drift-box");
+      if (!flagged.length) {
+        banner.classList.remove("alert");
+        box.innerHTML = `<span class="tag tag-ok">0 drift blockers</span>`;
+      } else {
+        banner.classList.add("alert");
+        box.innerHTML = `<span class="tag tag-warn">${flagged.length} drifted object(s): ${escapeHtml(flagged.join(", "))}</span>`;
+      }
+    }
+
+    async function loadCards() {
+      const data = await apiCall("GET", "/api/v1/feedback/cards?status=open");
+      const cards = data.cards || [];
+      document.getElementById("cards-count-tag").textContent = `${cards.length} open`;
+      const el = document.getElementById("cards-list");
+      if (!cards.length) {
+        el.innerHTML = `<p class="sub">No open improvement cards.</p>`;
+        return;
+      }
+      el.innerHTML = cards.map(c => `<div class="list-item">
+        <div>
+          <strong>${escapeHtml(c.title)}</strong>
+          <span class="tag tag-info">${escapeHtml(c.card_kind)}</span>
+          <p class="sub">${escapeHtml(c.description)}</p>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="ok" onclick="resolveCard('${escapeHtml(c.card_id)}', 'accept')">Accept</button>
+          <button class="secondary" onclick="resolveCard('${escapeHtml(c.card_id)}', 'dismiss')">Dismiss</button>
+        </div>
+      </div>`).join("");
+    }
+
+    async function resolveCard(cardId, action) {
+      await apiCall("POST", `/api/v1/feedback/cards/${encodeURIComponent(cardId)}/${action}`, {});
+      await refreshAll();
+    }
+
+    function splitCsv(id) {
+      return document.getElementById(id).value.split(",").map(s => s.trim()).filter(Boolean);
+    }
+
+    function buildDraftSpec() {
+      const kind = document.getElementById("p-kind").value;
+      const oid = document.getElementById("m-id").value.trim();
+      const name = document.getElementById("m-name").value.trim() || oid;
+      const entity = document.getElementById("m-entity").value.trim();
+      const sql = document.getElementById("m-sql").value.trim();
+      const cols = splitCsv("m-cols");
+      const pins = splitCsv("m-pins");
+      if (kind === "segment") {
+        return { kind, spec: { segment_id: oid, display_name: name, entity_id: entity, filter_sql: sql, column_refs: cols, join_pins: pins } };
+      }
+      if (kind === "dimension") {
+        return { kind, spec: { dimension_id: oid, display_name: name, entity_id: entity, expression_sql: sql, column_refs: cols, join_pins: pins } };
+      }
+      return { kind: "metric", spec: { metric_id: oid, display_name: name, entity_id: entity, expression_sql: sql, column_refs: cols, join_pins: pins } };
+    }
+
+    async function runLivePreview() {
+      const draft = buildDraftSpec();
+      const res = await apiCall("POST", "/api/v1/semantics/preview", { ...draft, max_rows: 10 });
+      document.getElementById("preview-sql").textContent = res.compiled_sql || res.error || JSON.stringify(res, null, 2);
+      const table = document.getElementById("preview-table");
+      const cols = res.columns || [];
+      const rows = res.rows || [];
+      if (!cols.length) {
+        table.innerHTML = `<thead><tr><th>${escapeHtml(res.error || "0 rows returned (preview compiled cleanly)")}</th></tr></thead><tbody></tbody>`;
+        return;
+      }
+      table.innerHTML = `<thead><tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead>`
+        + `<tbody>${rows.map(r => `<tr>${cols.map(c => `<td>${escapeHtml(r[c])}</td>`).join("")}</tr>`).join("")}</tbody>`;
+    }
+
+    async function saveMetric() {
+      const draft = buildDraftSpec();
+      const endpoint = draft.kind === "segment" ? "/api/v1/semantics/segments"
+        : (draft.kind === "dimension" ? "/api/v1/semantics/dimensions" : "/api/v1/semantics/metrics");
+      const res = await apiCall("POST", endpoint, draft.spec);
+      document.getElementById("preview-sql").textContent = JSON.stringify(res, null, 2);
+      await loadDrift();
+    }
+
+    async function exportCubeBundle() {
+      const res = await apiCall("GET", "/api/v1/cube/export");
+      document.getElementById("preview-sql").textContent = JSON.stringify(res, null, 2);
+    }
+
+    async function runChatQuery(userSelections) {
+      const q = document.getElementById("q-input").value.trim();
+      const res = await apiCall("POST", "/api/v1/query", { question: q, user_selections: userSelections || undefined });
+      lastQueryId = res.query_id || null;
+      if (res.sql) document.getElementById("chat-sql").value = res.sql;
+      const chips = document.getElementById("ambiguity-chips");
+      if (res.status === "needs_clarification" && res.ambiguity_decision && res.ambiguity_decision.prompts) {
+        chips.innerHTML = res.ambiguity_decision.prompts.map(p =>
+          p.options.map(o => `<button class="chip" onclick='runChatQuery({${JSON.stringify(p.ambiguity_key)}:${JSON.stringify(o.option_id)}})'>${escapeHtml(o.label)}</button>`).join("")
+        ).join("");
+      } else {
+        chips.innerHTML = "";
+      }
+      document.getElementById("chat-output").textContent = JSON.stringify(res, null, 2);
+    }
+
+    async function promoteChat() {
+      const sql = document.getElementById("chat-sql").value.trim();
+      const name = document.getElementById("chat-metric-name").value.trim() || "Promoted Metric";
+      const path = lastQueryId ? `/api/v1/query/${encodeURIComponent(lastQueryId)}/promote` : "/api/v1/query/promote-sql";
+      const res = await apiCall("POST", path, {
+        verified_sql: sql,
+        question: document.getElementById("q-input").value.trim() || name,
+        display_name: name
+      });
+      document.getElementById("chat-output").textContent = JSON.stringify(res, null, 2);
+    }
   </script>
 </body>
 </html>
